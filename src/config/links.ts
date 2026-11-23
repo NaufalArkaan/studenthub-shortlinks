@@ -27,11 +27,11 @@ export const links = {
     description: "Google Colab praktikum Modul 5",
     category: "Pembelajaran Mesin",
   },
-  BD4: {
-    url: "https://colab.research.google.com/",
-    title: "Basis Data Modul 4",
-    description: "Google Colab praktikum Modul 4",
-    category: "Basis Data",
+  EP1: {
+    url: "https://ppt-etprof.vercel.app/",
+    title: "Etika dan Profesi Slide PPT",
+    description: "Slide PPT MPASI SMART",
+    category: "Etika dan Profesi",
   },
   PF3: {
     url: "https://colab.research.google.com/",
