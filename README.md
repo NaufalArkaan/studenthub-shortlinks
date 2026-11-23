@@ -8,15 +8,20 @@ Dirancang khusus untuk membagikan tautan Google Colab, materi praktikum, project
 
 ## Fitur Utama
 
-- **Redirect HTTP 302 (`no-store`)**: Perubahan URL tujuan langsung berlaku tanpa terjebak cache permanen di browser.
+- **Redirect Publik HTTP 302 (`no-store`)**: Setiap shortlink (`go.studenthub.my.id/<slug>`) tetap dapat diakses secara publik oleh siapa saja tanpa kata sandi, dan perubahan URL tujuan langsung berlaku tanpa terjebak cache permanen.
+- **Proteksi Kata Sandi Halaman Utama**: Root domain (`go.studenthub.my.id/`) dilindungi gerbang kata sandi berbasis server (`ACCESS_PASSWORD` pada environment variable) sehingga daftar seluruh shortlink tidak terlihat oleh publik jika slug dihapus dari URL.
+  - Verifikasi kata sandi _constant-time_ (`SHA-256` + `timingSafeEqual`).
+  - Sesi bertanda tangan kriptografis (`HMAC-SHA256`) dalam cookie `HttpOnly`, `SameSite=Lax`, dan `Secure` (HTTPS).
+  - Data daftar link tidak pernah dikirim ke browser sebelum autentikasi valid.
+  - Dilengkapi _rate limiting_ (maksimal 5 percobaan gagal per 15 menit per IP), proteksi _same-origin_, dan tombol **Kunci** untuk menutup akses kembali.
 - **Pengelolaan Link Terpusat Tanpa Database**: Seluruh shortlink cukup diatur dalam satu file konfigurasi ([`src/config/links.ts`](src/config/links.ts)).
-- **Validasi & Keamanan**:
+- **Validasi & Keamanan Redirect**:
   - Hanya slug terdaftar yang akan diarahkan.
-  - Mendukung huruf, angka, dan tanda hubung (`-`), serta pencocokan yang konsisten (case-insensitive).
+  - Mendukung huruf, angka, dan tanda hubung (`-`), serta pencocokan yang konsisten (_case-insensitive_).
   - Validasi protokol ketat (`http://` dan `https://`).
-  - Query parameter diabaikan sehingga mencegah celah *open redirect*.
-- **Landing Page Minimalis**: Menampilkan daftar shortlink aktif berdomain `go.studenthub.my.id`, kategori, pencarian cepat, tombol **Salin**, dan tombol **Buka**.
-- **Halaman 404 Khusus**: Menampilkan pesan *"Shortlink tidak ditemukan"* secara rapi untuk slug yang tidak terdaftar.
+  - Query parameter diabaikan sehingga mencegah celah _open redirect_.
+- **Landing Page Minimalis**: Setelah kata sandi diverifikasi, menampilkan daftar shortlink aktif berdomain `go.studenthub.my.id`, kategori, pencarian cepat, tombol **Salin**, dan tombol **Buka**.
+- **Halaman 404 Khusus**: Menampilkan pesan _"Shortlink tidak ditemukan"_ secara rapi untuk slug yang tidak terdaftar tanpa membocorkan daftar tautan.
 
 ---
 
@@ -35,26 +40,35 @@ Dirancang khusus untuk membagikan tautan Google Colab, materi praktikum, project
 ```text
 ├── src/
 │   ├── app/
-│   │   ├── globals.css        # Konfigurasi Tailwind CSS & base styling
-│   │   ├── icon.svg           # Favicon StudentHub Links
-│   │   ├── layout.tsx         # Root layout & metadata SEO
-│   │   ├── not-found.tsx      # Halaman 404 khusus untuk slug tidak terdaftar
-│   │   ├── page.tsx           # Landing page go.studenthub.my.id
-│   │   └── robots.ts          # Konfigurasi robots.txt
+│   │   ├── api/auth/
+│   │   │   ├── login/route.ts   # Endpoint verifikasi password & penerbitan cookie sesi
+│   │   │   └── logout/route.ts  # Endpoint penguncian sesi (hapus cookie)
+│   │   ├── globals.css          # Konfigurasi Tailwind CSS & base styling
+│   │   ├── icon.svg             # Favicon StudentHub Links
+│   │   ├── layout.tsx           # Root layout & metadata SEO
+│   │   ├── not-found.tsx        # Halaman 404 khusus untuk slug tidak terdaftar
+│   │   ├── page.tsx             # Landing page go.studenthub.my.id (dilindungi password)
+│   │   └── robots.ts            # Konfigurasi robots.txt
 │   ├── components/
-│   │   ├── copy-button.tsx    # Tombol copy shortlink dengan feedback status
-│   │   ├── link-directory.tsx # Daftar shortlink, pencarian, dan filter kategori
-│   │   ├── site-footer.tsx    # Footer situs
-│   │   └── site-header.tsx    # Header navigasi & branding
+│   │   ├── copy-button.tsx      # Tombol copy shortlink dengan feedback status
+│   │   ├── link-directory.tsx   # Daftar shortlink, pencarian, dan filter kategori
+│   │   ├── logout-button.tsx    # Tombol Kunci pada header saat sesi aktif
+│   │   ├── password-gate.tsx    # Form verifikasi kata sandi sebelum masuk halaman utama
+│   │   ├── site-footer.tsx      # Footer situs
+│   │   └── site-header.tsx      # Header navigasi & branding
 │   ├── config/
-│   │   ├── links.ts           # Konfigurasi terpusat seluruh shortlink
-│   │   └── site.ts            # Metadata & konfigurasi domain
+│   │   ├── links.ts             # Konfigurasi terpusat seluruh shortlink
+│   │   └── site.ts              # Metadata & konfigurasi domain
 │   ├── lib/
-│   │   └── links.ts           # Validasi slug/URL & logic pemetaan redirect
-│   └── proxy.ts               # Handler HTTP 302 redirect untuk slug terdaftar
+│   │   ├── auth.ts              # Verifikasi password constant-time & token HMAC-SHA256
+│   │   ├── links.ts             # Validasi slug/URL & logic pemetaan redirect
+│   │   └── rate-limit.ts        # Pembatasan percobaan login gagal (anti brute-force)
+│   └── proxy.ts                 # Handler HTTP 302 redirect publik untuk slug terdaftar
 ├── tests/
-│   ├── links.test.ts          # Unit test validasi & redirect mapping
-│   └── register.mjs           # Resolver path alias untuk Node test runner
+│   ├── auth.test.ts             # Unit test autentikasi, token sesi, & rate limiting
+│   ├── links.test.ts            # Unit test validasi & redirect mapping
+│   └── register.mjs             # Resolver path alias untuk Node test runner
+├── .env.example                 # Contoh konfigurasi environment variable
 ├── next.config.ts
 ├── package.json
 └── tsconfig.json
@@ -62,7 +76,7 @@ Dirancang khusus untuk membagikan tautan Google Colab, materi praktikum, project
 
 ---
 
-## Instalasi
+## Instalasi & Konfigurasi Environment
 
 Pastikan **Node.js 20+** (disarankan Node.js 24 LTS) dan `npm` sudah terpasang.
 
@@ -71,6 +85,14 @@ git clone https://github.com/NaufalArkaan/studenthub-shortlinks.git
 cd studenthub-shortlinks
 npm install
 ```
+
+Salin `.env.example` menjadi `.env.local` lalu atur kata sandi akses:
+
+```env
+ACCESS_PASSWORD=kata-sandi-anda
+```
+
+> **Penting**: Jangan pernah meng-commit `.env.local` ke GitHub. File `.env.local` sudah otomatis diabaikan oleh `.gitignore`. Mengubah nilai `ACCESS_PASSWORD` juga otomatis membatalkan seluruh sesi cookie lama.
 
 ---
 
@@ -89,7 +111,7 @@ Perintah pengujian & pemeriksaan kualitas kode:
 ```bash
 npm run lint       # ESLint check
 npm run typecheck  # TypeScript type check
-npm test           # Unit test validasi & redirect mapping
+npm test           # Unit test redirect mapping & keamanan autentikasi
 npm run build      # Production build check
 ```
 
@@ -128,8 +150,6 @@ export const links = {
 } satisfies Record<string, LinkItem>;
 ```
 
-> **Catatan**: URL `https://colab.research.google.com/` pada konfigurasi awal adalah placeholder. Ganti dengan URL Google Colab atau resource asli Anda.
-
 ---
 
 ## Cara Menambahkan Shortlink Baru
@@ -148,7 +168,7 @@ NEWLINK: {
 
 3. Pastikan aturan berikut terpenuhi:
    - Slug hanya menggunakan huruf, angka, dan tanda hubung (`-`), tanpa spasi atau slash (contoh: `PM6`, `BD-UAS`, `project-akhir`).
-   - Tidak ada dua slug yang sama meskipun berbeda huruf besar/kecil (misalnya `PM4` dan `pm4`), karena pencocokan slug bersifat *case-insensitive*.
+   - Tidak ada dua slug yang sama meskipun berbeda huruf besar/kecil (misalnya `PM4` dan `pm4`), karena pencocokan slug bersifat _case-insensitive_.
    - URL tujuan harus diawali dengan `https://` atau `http://`.
 4. Jalankan `npm test` untuk memverifikasi konfigurasi.
 5. Commit dan push ke GitHub — Vercel akan melakukan redeploy otomatis.
@@ -166,30 +186,30 @@ NEWLINK: {
 
 ## Cara Deploy ke Vercel
 
-Aplikasi ini tidak memerlukan VPS, database, ataupun environment variable tambahan.
+Aplikasi ini tidak memerlukan VPS maupun database.
 
 1. Push repository ke GitHub (`https://github.com/NaufalArkaan/studenthub-shortlinks`).
-2. Masuk ke [Vercel Dashboard](https://vercel.com/dashboard) dan pilih **Add New → Project**.
-3. Pilih repository **`studenthub-shortlinks`** lalu klik **Import**.
-4. Biarkan pengaturan build default Next.js:
-   - **Framework Preset**: `Next.js`
-   - **Build Command**: `next build`
-   - **Output Directory**: *(otomatis)*
-5. Klik **Deploy** dan tunggu hingga proses build selesai.
+2. Masuk ke [Vercel Dashboard](https://vercel.com/dashboard) dan pilih **Add New → Project** (atau buka project yang sudah ada).
+3. Masuk ke **Settings → Environment Variables** lalu tambahkan:
+   - **Key**: `ACCESS_PASSWORD`
+   - **Value**: _(masukkan kata sandi akses Anda)_
+   - **Environment**: Production, Preview, Development
+4. Klik **Deploy** / **Redeploy** agar environment variable aktif.
+
+> Jika `ACCESS_PASSWORD` belum disetel di Vercel, shortlink publik (`/<slug>`) tetap berjalan normal, sedangkan halaman utama (`/`) akan menolak login secara aman (_fail-closed_) hingga variabel tersebut dikonfigurasi.
 
 ---
 
 ## Cara Menghubungkan Custom Domain `go.studenthub.my.id`
 
-Setelah deployment pertama di Vercel berhasil:
+Setelah deployment di Vercel berhasil:
 
 1. Buka project di Vercel Dashboard → masuk ke tab **Settings → Domains**.
 2. Masukkan **`go.studenthub.my.id`** lalu klik **Add**.
-3. Vercel akan menampilkan instruksi DNS record yang perlu ditambahkan pada penyedia DNS domain `studenthub.my.id` (umumnya berupa record **CNAME**):
+3. Tambahkan DNS record di penyedia DNS domain `studenthub.my.id` sesuai instruksi Vercel (umumnya record **CNAME**):
    - **Type**: `CNAME`
    - **Name / Host**: `go`
-   - **Value / Target**: `cname.vercel-dns.com` *(atau nilai spesifik yang ditampilkan oleh dashboard Vercel)*
+   - **Value / Target**: `cname.vercel-dns.com` _(atau nilai spesifik yang ditampilkan oleh dashboard Vercel)_
    - **TTL**: `Auto` / default
-4. Simpan perubahan DNS di registrar / DNS provider Anda (Cloudflare, Niagahoster, DomaiNesia, Namecheap, dsb.).
-   - Jika menggunakan Cloudflare, pastikan status proxy disetel ke **DNS only (awan abu-abu)** terlebih dahulu agar verifikasi SSL Vercel berjalan lancar.
-5. Tunggu propagasi DNS (biasanya beberapa menit hingga maksimal 24 jam). Setelah status di Vercel berubah menjadi **Valid Configuration**, HTTPS akan aktif otomatis dan `https://go.studenthub.my.id` siap digunakan.
+4. Simpan perubahan DNS. Jika memakai Cloudflare, setel ke **DNS only (awan abu-abu)** terlebih dahulu agar verifikasi SSL Vercel lancar.
+5. Setelah status di Vercel menjadi **Valid Configuration**, HTTPS aktif otomatis dan `https://go.studenthub.my.id` siap digunakan.

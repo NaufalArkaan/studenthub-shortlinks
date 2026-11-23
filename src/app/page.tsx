@@ -1,17 +1,40 @@
+import { cookies } from "next/headers";
 import { CornerDownRight } from "lucide-react";
 import { siteConfig } from "@/config/site";
+import {
+  isAuthConfigured,
+  SESSION_COOKIE_NAME,
+  verifySessionToken,
+} from "@/lib/auth";
 import { getAllLinks, getCategories } from "@/lib/links";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { LinkDirectory } from "@/components/link-directory";
+import { PasswordGate } from "@/components/password-gate";
 
-export default function HomePage() {
+export const dynamic = "force-dynamic";
+
+export default async function HomePage() {
+  const cookieStore = await cookies();
+  const sessionToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  const isAuthenticated = verifySessionToken(sessionToken);
+
+  if (!isAuthenticated) {
+    return (
+      <div className="flex min-h-screen flex-col">
+        <SiteHeader />
+        <PasswordGate authConfigured={isAuthConfigured()} />
+        <SiteFooter />
+      </div>
+    );
+  }
+
   const allLinks = getAllLinks();
   const categories = getCategories(allLinks);
 
   return (
     <div className="flex min-h-screen flex-col">
-      <SiteHeader />
+      <SiteHeader showLogout />
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:px-6 sm:py-14">
         <section className="max-w-2xl">

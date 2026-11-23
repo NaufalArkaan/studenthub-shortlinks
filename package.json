@@ -10,7 +10,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "node --import ./tests/register.mjs --test tests/links.test.ts"
+    "test": "node --import ./tests/register.mjs --test tests/links.test.ts tests/auth.test.ts"
   },
   "dependencies": {
     "lucide-react": "^1.77.0",

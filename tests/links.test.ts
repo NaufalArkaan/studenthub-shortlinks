@@ -11,6 +11,27 @@ import {
   validateLinkConfig,
 } from "@/lib/links";
 
+const FIXTURE_LINKS: Record<string, LinkItem> = {
+  PM4: {
+    url: "https://colab.research.google.com/",
+    title: "Pembelajaran Mesin Modul 4",
+    description: "Google Colab praktikum Modul 4",
+    category: "Pembelajaran Mesin",
+  },
+  PM5: {
+    url: "https://colab.research.google.com/",
+    title: "Pembelajaran Mesin Modul 5",
+    description: "Google Colab praktikum Modul 5",
+    category: "Pembelajaran Mesin",
+  },
+  EP1: {
+    url: "https://example.com/slide",
+    title: "Etika dan Profesi Slide",
+    description: "Materi slide",
+    category: "Etika dan Profesi",
+  },
+};
+
 describe("StudentHub Shortlinks configuration", () => {
   it("passes validation for all registered links", () => {
     const errors = validateLinkConfig(links);
@@ -25,23 +46,20 @@ describe("StudentHub Shortlinks configuration", () => {
       assert.equal(item.shortUrl, `https://go.studenthub.my.id/${item.slug}`);
       assert.equal(item.displayShortUrl, `go.studenthub.my.id/${item.slug}`);
       assert.equal(isValidHttpUrl(item.url), true);
+      assert.equal(resolvePathname(`/${item.slug}`)?.url, item.url);
     }
   });
 
   it("extracts unique categories in order", () => {
-    const categories = getCategories(getAllLinks());
-    assert.deepEqual(categories, [
-      "Pembelajaran Mesin",
-      "Basis Data",
-      "Pemrograman Fungsional",
-    ]);
+    const categories = getCategories(getAllLinks(FIXTURE_LINKS));
+    assert.deepEqual(categories, ["Pembelajaran Mesin", "Etika dan Profesi"]);
   });
 });
 
 describe("Slug & URL validation", () => {
   it("accepts readable alphanumeric and hyphenated slugs", () => {
     assert.equal(isValidSlug("PM4"), true);
-    assert.equal(isValidSlug("BD4"), true);
+    assert.equal(isValidSlug("EP1"), true);
     assert.equal(isValidSlug("modul-1"), true);
     assert.equal(isValidSlug("colab-ai-2026"), true);
   });
@@ -71,30 +89,31 @@ describe("Slug & URL validation", () => {
 
 describe("Redirect mapping and security", () => {
   it("resolves registered slugs consistently regardless of letter case", () => {
-    const exact = resolveShortlink("PM4");
-    const lower = resolveShortlink("pm4");
-    const mixed = resolveShortlink("Pm4");
+    const exact = resolveShortlink("PM4", FIXTURE_LINKS);
+    const lower = resolveShortlink("pm4", FIXTURE_LINKS);
+    const mixed = resolveShortlink("Pm4", FIXTURE_LINKS);
 
     assert.ok(exact);
     assert.equal(exact.slug, "PM4");
-    assert.equal(exact.url, links.PM4.url);
+    assert.equal(exact.url, FIXTURE_LINKS.PM4.url);
     assert.equal(lower?.slug, "PM4");
     assert.equal(mixed?.slug, "PM4");
   });
 
   it("resolves single-segment pathnames with or without trailing slash", () => {
-    assert.equal(resolvePathname("/PM4")?.slug, "PM4");
-    assert.equal(resolvePathname("/PM4/")?.slug, "PM4");
-    assert.equal(resolvePathname("/bd4")?.slug, "BD4");
-    assert.equal(resolvePathname("/PF3")?.slug, "PF3");
+    assert.equal(resolvePathname("/PM4", FIXTURE_LINKS)?.slug, "PM4");
+    assert.equal(resolvePathname("/PM4/", FIXTURE_LINKS)?.slug, "PM4");
+    assert.equal(resolvePathname("/ep1", FIXTURE_LINKS)?.slug, "EP1");
+    assert.equal(resolvePathname("/PM5", FIXTURE_LINKS)?.slug, "PM5");
   });
 
   it("returns null for unregistered, root, multi-segment, or protocol-relative paths", () => {
-    assert.equal(resolvePathname("/"), null);
-    assert.equal(resolvePathname("/TIDAK-ADA"), null);
-    assert.equal(resolvePathname("/PM4/extra"), null);
-    assert.equal(resolvePathname("//evil.com"), null);
-    assert.equal(resolvePathname("/https://evil.com"), null);
+    assert.equal(resolvePathname("/", FIXTURE_LINKS), null);
+    assert.equal(resolvePathname("/TIDAK-ADA", FIXTURE_LINKS), null);
+    assert.equal(resolvePathname("/PM4/extra", FIXTURE_LINKS), null);
+    assert.equal(resolvePathname("//evil.com", FIXTURE_LINKS), null);
+    assert.equal(resolvePathname("/https://evil.com", FIXTURE_LINKS), null);
+    assert.equal(resolvePathname("/api/auth/login", FIXTURE_LINKS), null);
   });
 
   it("blocks invalid protocols even if misconfigured in link map", () => {
@@ -113,7 +132,10 @@ describe("Redirect mapping and security", () => {
       },
     };
 
-    assert.equal(resolveShortlink("SAFE", unsafeLinks)?.url, "https://example.com/materi");
+    assert.equal(
+      resolveShortlink("SAFE", unsafeLinks)?.url,
+      "https://example.com/materi"
+    );
     assert.equal(resolveShortlink("XSS", unsafeLinks), null);
     assert.ok(validateLinkConfig(unsafeLinks).length > 0);
   });
