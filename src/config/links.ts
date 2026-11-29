@@ -22,7 +22,7 @@ export const links = {
     category: "Pembelajaran Mesin",
   },
   PM5: {
-    url: "https://colab.research.google.com/",
+    url: "https://colab.research.google.com/drive/12ctcQ3_iXP61MFB-i4pcYoVHJbXT_Vgp?usp=sharing",
     title: "Pembelajaran Mesin Modul 5",
     description: "Google Colab praktikum Modul 5",
     category: "Pembelajaran Mesin",
