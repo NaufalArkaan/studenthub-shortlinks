@@ -33,12 +33,12 @@ export const links = {
     description: "Slide PPT MPASI SMART",
     category: "Etika dan Profesi",
   },
-  PF3: {
-    url: "https://colab.research.google.com/",
-    title: "Pemrograman Fungsional Modul 3",
-    description: "Google Colab praktikum Modul 3",
-    category: "Pemrograman Fungsional",
-  },
+  MN2: {
+    url: "https://docs.google.com/presentation/d/1kyNiXcQWPZxHuWCBovH24WynTKFpXqPlYC4J9oiaj8g/edit?usp=sharing",
+    title: "Metode Penelitian Tugas Presentasi",
+    description: "Metode Penelitian Tugas 2",
+    category: "Metode Penelitian",
+  }
 } satisfies Record<string, LinkItem>;
 
 export type LinkSlug = keyof typeof links;
